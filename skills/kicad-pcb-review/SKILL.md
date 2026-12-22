@@ -3,7 +3,7 @@ name: kicad-pcb-review
 description: >-
   Review KiCad PCB placement, routing, copper pours, return paths, assembly
   clearance, DRC reports and schematic parity. 用于 KiCad 布局布线、直线和圆弧交叉、
-  焊盘与庭院、实铜边缘、回流、手焊净空和图板一致性检查。
+  焊盘与庭院、蛇形线同网窄缝、磁件下穿线、跨参考面分割、实铜边缘、回流、手焊净空和图板一致性检查。
 ---
 
 # KiCad PCB 复核
@@ -24,6 +24,8 @@ python scripts/summarize_drc.py drc.json
 - 核对网类、局部规则和排除项的命中对象。变更规则时，在副本上用合格与违规几何各测一次。保留命中规则名、位置和数值，避免为消除告警放宽全板约束。
 
 ## 再看实体几何
+
+布线及改版复核执行[走线专项复核](references/routing.md)。用 [check_routing.py](scripts/check_routing.py) 比较同网窄缝、磁件间隙、平行段及关键信号的实铺参考面。检查时序依据、同层约束和换层回流，记录无法自动覆盖的情况。
 
 按[布局与铜层复核](references/board.md)逐面逐层核对。对每个实际交付的板文件，优先运行[全板几何检查](scripts/check_geometry.py)。在本技能目录的常规 Python 环境中安装依赖，另用 `--kicad-python` 指定能导入 `pcbnew` 的 KiCad 10 Python 解释器。如果同一解释器能导入全部依赖，可以省略该选项。
 

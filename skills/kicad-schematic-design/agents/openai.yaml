@@ -1,4 +1,4 @@
 interface:
   display_name: "KiCad Schematic Design"
-  short_description: "Check overview wiring, notes, revision history and PDFs"
-  default_prompt: "Use $kicad-schematic-design to check the overview wiring, physical pins, PDF and final revision page."
+  short_description: "Review symbol geometry, PDF revisions and confirmed changes"
+  default_prompt: "Use $kicad-schematic-design to check pin and body geometry, group minor revisions and produce separate DIFF and REVIEW PDFs."

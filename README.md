@@ -6,7 +6,7 @@ Three independent Codex skills for KiCad 10. Check hierarchical wiring and rende
 
 | Skill | 适合解决的问题 | 可直接使用的请求 |
 | --- | --- | --- |
-| [kicad-schematic-design](skills/kicad-schematic-design/SKILL.md) | 系统连接框架、走线、工程注释、修订记录、网表和 PDF | `用 $kicad-schematic-design 复核拆页后的首页互联、功能页注释和修订末页，区分换脚与改名。` |
+| [kicad-schematic-design](skills/kicad-schematic-design/SKILL.md) | 系统互联、工程注释、符号碰撞、引脚折返、网表、修订与 PDF | `用 $kicad-schematic-design 将 RevB.1 的改动并入 RevB 修订行，按确认索引出 DIFF，待复核项另出 REVIEW。` |
 | [kicad-pcb-review](skills/kicad-pcb-review/SKILL.md) | 布局、布线、铺铜、回流、DRC 和图板差异 | `用 $kicad-pcb-review 只读检查这块板。按层列出交叉和重叠走线，说明回流还需要查哪些位置。` |
 | [kicad-assembly-check](skills/kicad-assembly-check/SKILL.md) | 装配变体、DNP、BOM 和贴装坐标 | `用 $kicad-assembly-check 分别核对两种装配，找出漏装、多装及封装不一致的位号。` |
 
@@ -38,6 +38,7 @@ Install the optional dependencies in a Python 3.10+ virtual environment. The boa
 ```sh
 python -m pip install -r skills/kicad-schematic-design/requirements.txt -r skills/kicad-pcb-review/requirements.txt
 python skills/kicad-schematic-design/scripts/check_sheets.py board.kicad_sch --revision-sheet "Revision History"
+python skills/kicad-schematic-design/scripts/check_symbols.py board.kicad_sch
 python skills/kicad-schematic-design/scripts/check_pdf.py board.pdf --overview --last-title "Revision History"
 python skills/kicad-pcb-review/scripts/check_geometry.py board.kicad_pcb --kicad-python "/path/to/kicad/python"
 ```
@@ -55,16 +56,21 @@ These codes apply to the Python checks. Check the native KiCad commands separate
 
 例如，一块板有圆弧时，直线检查器返回 2，可用全板几何工具复查圆弧。两份装配表若都漏掉同一位号，需要从未过滤的设计清单发现。详细输入格式和限制见各技能的 `SKILL.md`。
 
+## Revision workflow · 改版交付
+
+[Revision and PDF guide](skills/kicad-schematic-design/references/revisions.md) covers grouping minor changes under each hardware revision, checking pin and body geometry, subsetting compatible embedded TrueType fonts and producing separate marked copies. Keep the original and both comparison inputs.
+
+修订末页按大版本一行汇总。RevB.1、RevB.2 均并入 RevB。每次改版仍对照指定基线生成独立的实框 DIFF，自动筛查候选另出虚框 REVIEW。两者使用同一份无标注底图。需要压缩字体时先处理正常版，再生成检查报告与标注索引。命令、坐标和索引格式见[详细步骤](skills/kicad-schematic-design/references/revisions.md)。
+
 ## Tests · 测试
 
 ```sh
 python -B -m unittest discover -s tests -v
 ```
 
-The base suite uses the Python standard library. For the advanced suite, install both sets of optional dependencies above and ReportLab. No KiCad installation is needed for the synthetic tests.
+The base suite uses the Python standard library. For the advanced suite, install both sets of optional dependencies above. No KiCad installation is needed for the synthetic tests.
 
 ```sh
-python -m pip install "reportlab>=4"
 python -B -m unittest discover -s tests/advanced -v
 ```
 

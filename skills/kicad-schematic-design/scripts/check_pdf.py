@@ -1,6 +1,7 @@
 """Screen searchable schematic PDFs for collisions, sheet size and navigation."""
 
 import argparse
+import hashlib
 from collections import Counter
 import json
 import math
@@ -129,6 +130,8 @@ def screen(page, scale, region, args):
 def inspect(args):
     report = {"pages": [], "missing_links": [], "incomplete": []}
     with args.pdf.open("rb") as stream, pdfplumber.open(args.pdf) as pdf:
+        report["source_sha256"] = hashlib.sha256(stream.read()).hexdigest()
+        stream.seek(0)
         reader = PdfReader(stream)
         if not pdf.pages or len(reader.pages) != len(pdf.pages):
             raise ValueError("Unable to establish page count")

@@ -45,7 +45,16 @@ def read(path, clearance=False):
         for pad in fp.Pads():
             if pad.GetAttribute() == k.PAD_ATTRIB_NPTH:
                 if clearance:
-                    incomplete.append(["NPTH", identity(pad)])
+                    # 机械孔仅作为开窗，不将孔的轮廓当成铜。
+                    if pad.GetShape() != k.PAD_SHAPE_CIRCLE or pad.GetSize() != pad.GetDrillSize():
+                        incomplete.append(["nonstandard NPTH", identity(pad)])
+                        continue
+                    for layer in sides:
+                        if pad.IsOnLayer(mask[layer]):
+                            items.append(dict(kind="npth", owner=owner, uid=identity(pad), net="",
+                                              ref=fp.GetReference(), layer=k.LayerName(layer),
+                                              at=mm(pad.GetPosition()), width=k.ToMM(pad.GetSize().x),
+                                              mask_margin=k.ToMM(pad.GetSolderMaskExpansion(mask[layer]))))
                 continue
             for layer in layers:
                 if clearance and layer in mask and pad.IsOnLayer(mask[layer]) and not pad.IsOnLayer(layer):
@@ -70,7 +79,8 @@ def read(path, clearance=False):
             for layer in layers:
                 if route.IsOnLayer(layer) and route.FlashLayer(layer):
                     items.append(dict(common, kind="via", layer=k.LayerName(layer), barrel=True,
-                                      at=mm(route.GetPosition()), width=k.ToMM(route.GetWidth(layer))))
+                                      at=mm(route.GetPosition()), width=k.ToMM(route.GetWidth(layer)),
+                                      hole=k.ToMM(route.GetDrillValue())))
                     if clearance and layer in mask and not route.IsTented(mask[layer]):
                         incomplete.append(["exposed via", identity(route), k.LayerName(layer)])
         elif route.Type() in (k.PCB_TRACE_T, k.PCB_ARC_T):
@@ -88,7 +98,7 @@ def read(path, clearance=False):
         for layer in layers:
             if zone.IsOnLayer(layer):
                 items.append(dict(kind="zone", uid=identity(zone), layer=k.LayerName(layer),
-                                  net=zone.GetNetname(), at=mm(zone.GetPosition()), outline=outline,
+                                  net=zone.GetNetname(), name=zone.GetZoneName(), at=mm(zone.GetPosition()), outline=outline,
                                   filled=zone.IsFilled(), rings=polygons(zone.GetFilledPolysList(layer))))
     if clearance:
         for drawing in [*board.GetDrawings(), *(g for f in board.GetFootprints() for g in f.GraphicalItems())]:

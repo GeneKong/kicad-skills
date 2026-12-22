@@ -69,7 +69,7 @@ def shape(obj):
     kind = obj["kind"]
     if kind in ("line", "arc"):
         return centerline(obj).buffer(obj["width"]/2, quad_segs=160)
-    if kind == "via":
+    if kind in ("via", "npth"):
         return sh.Point(obj["at"]).buffer(obj["width"]/2, quad_segs=160)
     return polygon_set(obj["rings"])
 
@@ -86,7 +86,7 @@ def analyze(data, gap, mask_gap):
             continue
         layers[item["layer"]].append(dict(item, shape=copper))
 
-    hits, coverage = [], {}
+    hits, coverage, joined = [], {}, []
     for layer, objects in layers.items():
         def mark(kind, link, involved):
             p = link.interpolate(.5, normalized=True)
@@ -107,6 +107,7 @@ def analyze(data, gap, mask_gap):
                 else:
                     masks.append(dict(obj, shape=opening))
         coverage[layer] = dict(Counter(o["kind"] for o in objects), openings=len(masks))
+        objects = [o for o in objects if o["kind"] != "npth"]
 
         for group in nets.values():
             shapes = [o["shape"] for o in group]
@@ -130,6 +131,13 @@ def analyze(data, gap, mask_gap):
 
         for a, b in pairs(masks, margin=mask_gap):
             link = sh.shortest_line(a["shape"], b["shape"])
+            # 同封装同脚的相交子焊盘共享开窗。分离的同脚开窗仍须检查桥宽。
+            if (a.get("owner") and a.get("pin") and a["owner"] == b.get("owner")
+                    and a["pin"] == b.get("pin") and a["net"] == b["net"]
+                    and a["shape"].intersection(b["shape"]).area > 0
+                    and shape(a).intersection(shape(b)).area > 0):
+                joined.append([layer, a["uid"], b["uid"]])
+                continue
             if link.length < mask_gap - 1e-9:
                 mark("mask_bridge", link, [a, b])
         for opening, other in pairs(masks, objects, margin=mask_gap):
@@ -142,7 +150,8 @@ def analyze(data, gap, mask_gap):
                 mark("mask_via" if other["kind"] == "via" else "mask_other_copper", link, [opening, other])
     if not any(layers.values()):
         missing.append(["no copper"])
-    return dict(coverage=coverage, incomplete=missing, counts=Counter(h["kind"] for h in hits), findings=hits)
+    return dict(coverage=coverage, incomplete=missing, compound_openings=joined,
+                counts=Counter(h["kind"] for h in hits), findings=hits)
 
 
 def main():

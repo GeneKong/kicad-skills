@@ -5,6 +5,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/kicad-pcb-review/scripts"))
 from check_clearance import analyze
+from check_guards import inspect
 
 
 def copper(uid, x, y, width, height, **fields):
@@ -17,6 +18,27 @@ def scan(*items):
 
 
 class Clearances(unittest.TestCase):
+    def test_guard_via_limits_and_missing_reference(self):
+        guard = copper("z", 0, 0, 1, 1, kind="zone", name="edge", filled=True)
+        plane = dict(guard, layer="In1.Cu", uid="g")
+        via = dict(kind="via", net="A", at=(.95, .5), width=.4, uid="v", layer="F.Cu")
+        other = copper("p", 1.4, 0, 1, 1, net="B")
+        data = dict(items=[guard, plane, via, other, dict(via, layer="In1.Cu")])
+        args = (data, "F.Cu", "In1.Cu", "A", ["edge"])
+        self.assertTrue(inspect(*args, .3)[0]["review"])
+        self.assertFalse(inspect(*args, .2)[0]["review"])
+        data["items"].pop()
+        self.assertEqual(inspect(*args, .2)[0]["unanchored_parts"], 1)
+
+    def test_npth_and_compound_pin(self):
+        a = copper("a", 0, 0, 1, 1, owner="u", pin="1", mask_margin=0)
+        b = copper("b", .7, 0, 1, .4, owner="u", pin="1", mask_margin=0)
+        self.assertEqual(scan(a, b)["compound_openings"], [["F.Cu", "a", "b"]])
+        self.assertIn("mask_bridge", scan(a, dict(b, owner="v"))["counts"])
+        self.assertIn("mask_bridge", scan(a, dict(b, pin="2"))["counts"])
+        h = dict(uid="hole", kind="npth", net="", at=(1.25, .5), width=.4, layer="F.Cu", mask_margin=0)
+        self.assertEqual(scan(a, h)["counts"], {"mask_bridge": 1, "mask_other_copper": 1})
+
     def test_self_slot_inside_single_fill(self):
         z = copper("zone", 0, 0, 2, 2, kind="zone", filled=True)
         z["rings"][0][1].append([(.3, .2), (.3, 1.6), (.31, 1.6), (.31, .2)])

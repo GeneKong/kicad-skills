@@ -2,7 +2,7 @@
 name: kicad-pcb-review
 description: >-
   Review KiCad PCB placement, routing, copper pours, return paths, assembly
-  clearance, DRC reports and schematic parity. 用于 KiCad 布局布线、直线和圆弧交叉、
+  clearance, DRC, schematic parity, SPICE, thermal, R/L, EMC and power integrity. 用于 KiCad 布局布线、直线和圆弧交叉、
   焊盘与庭院、蛇形线同网窄缝、磁件下穿线、跨参考面分割、实铜边缘、回流、手焊净空和图板一致性检查。
 ---
 
@@ -26,6 +26,8 @@ python scripts/summarize_drc.py drc.json
 ## 再看实体几何
 
 布线及改版复核执行[走线专项复核](references/routing.md)。用 [check_routing.py](scripts/check_routing.py) 比较同网窄缝、磁件间隙、平行段及关键信号的实铺参考面。检查时序依据、同层约束和换层回流，记录无法自动覆盖的情况。
+
+改板评审同时执行[PCB 五项分析](references/simulation.md)，逐项核对 SPICE 瞬态、热、寄生 R/L、EMC 风险与电源完整性。适用项实跑，缺失输入、装配条件与实测边界逐项标明。可用 [simulate_board.py](scripts/simulate_board.py) 做两版实铜的热与电阻比较。
 
 同时对原板和最终保存板运行 [check_clearance.py](scripts/check_clearance.py)，复核构件对、合并铜缝、阻焊桥和开窗到孔环及异网铜的间隙。单独检查工程规则、孔距、板边和实际制造输出。
 

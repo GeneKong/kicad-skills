@@ -27,6 +27,8 @@ python scripts/summarize_drc.py drc.json
 
 布线及改版复核执行[走线专项复核](references/routing.md)。用 [check_routing.py](scripts/check_routing.py) 比较同网窄缝、磁件间隙、平行段及关键信号的实铺参考面。检查时序依据、同层约束和换层回流，记录无法自动覆盖的情况。
 
+同时对原板和最终保存板运行 [check_clearance.py](scripts/check_clearance.py)，复核构件对、合并铜缝、阻焊桥和开窗到孔环及异网铜的间隙。单独检查工程规则、孔距、板边和实际制造输出。
+
 按[布局与铜层复核](references/board.md)逐面逐层核对。对每个实际交付的板文件，优先运行[全板几何检查](scripts/check_geometry.py)。在本技能目录的常规 Python 环境中安装依赖，另用 `--kicad-python` 指定能导入 `pcbnew` 的 KiCad 10 Python 解释器。如果同一解释器能导入全部依赖，可以省略该选项。
 
 ```sh

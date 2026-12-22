@@ -25,12 +25,14 @@ def identity(obj):
     return obj.m_Uuid.AsString()
 
 
-def read(path):
+def read(path, clearance=False):
     board = k.LoadBoard(path)
     if not board:
         raise ValueError("Cannot load board")
     layers = list(board.GetEnabledLayers().CuStack())
     sides = [i for i in layers if i in (k.F_Cu, k.B_Cu)]
+    mask = {k.F_Cu: k.F_Mask, k.B_Cu: k.B_Mask}
+    incomplete = []
     items = []
     for fp in board.GetFootprints():
         owner = identity(fp)
@@ -42,8 +44,12 @@ def read(path):
                                   at=mm(fp.GetPosition()), mounted=layer == fp.GetLayer()))
         for pad in fp.Pads():
             if pad.GetAttribute() == k.PAD_ATTRIB_NPTH:
+                if clearance:
+                    incomplete.append(["NPTH", identity(pad)])
                 continue
             for layer in layers:
+                if clearance and layer in mask and pad.IsOnLayer(mask[layer]) and not pad.IsOnLayer(layer):
+                    incomplete.append(["mask-only pad", identity(pad)])
                 if pad.IsOnLayer(layer) and pad.FlashLayer(layer):
                     items.append(dict(kind="pad", layer=k.LayerName(layer), uid=identity(pad),
                                       owner=owner, ref=fp.GetReference(), pin=pad.GetNumber(),
@@ -51,6 +57,13 @@ def read(path):
                                       at=mm(pad.GetPosition()), net=pad.GetNetname(),
                                       rings=polygons(pad.GetEffectivePolygon(layer)),
                                       barrel=pad.GetAttribute() == k.PAD_ATTRIB_PTH))
+                    if clearance:
+                        # 额外间隙检查使用细分铜边，并按实际面读取局部阻焊扩展。
+                        poly = k.SHAPE_POLY_SET()
+                        pad.TransformShapeToPolygon(poly, layer, 0, 25, k.ERROR_INSIDE)
+                        items[-1]["rings"] = polygons(poly)
+                        if layer in mask and pad.IsOnLayer(mask[layer]):
+                            items[-1]["mask_margin"] = k.ToMM(pad.GetSolderMaskExpansion(mask[layer]))
     for route in board.GetTracks():
         common = dict(net=route.GetNetname(), uid=identity(route))
         if route.Type() == k.PCB_VIA_T:
@@ -58,6 +71,8 @@ def read(path):
                 if route.IsOnLayer(layer) and route.FlashLayer(layer):
                     items.append(dict(common, kind="via", layer=k.LayerName(layer), barrel=True,
                                       at=mm(route.GetPosition()), width=k.ToMM(route.GetWidth(layer))))
+                    if clearance and layer in mask and not route.IsTented(mask[layer]):
+                        incomplete.append(["exposed via", identity(route), k.LayerName(layer)])
         elif route.Type() in (k.PCB_TRACE_T, k.PCB_ARC_T):
             data = dict(common, kind="line", layer=k.LayerName(route.GetLayer()),
                         start=mm(route.GetStart()), end=mm(route.GetEnd()), width=k.ToMM(route.GetWidth()))
@@ -75,8 +90,13 @@ def read(path):
                 items.append(dict(kind="zone", uid=identity(zone), layer=k.LayerName(layer),
                                   net=zone.GetNetname(), at=mm(zone.GetPosition()), outline=outline,
                                   filled=zone.IsFilled(), rings=polygons(zone.GetFilledPolysList(layer))))
-    return dict(version=k.GetBuildVersion(), layers=[k.LayerName(i) for i in layers], items=items)
+    if clearance:
+        for drawing in [*board.GetDrawings(), *(g for f in board.GetFootprints() for g in f.GraphicalItems())]:
+            if drawing.GetLayer() in layers or drawing.GetLayer() in mask.values():
+                incomplete.append(["copper or mask graphic", identity(drawing)])
+    return dict(version=k.GetBuildVersion(), layers=[k.LayerName(i) for i in layers], items=items,
+                incomplete=incomplete)
 
 
 if __name__ == "__main__":
-    print(json.dumps(read(sys.argv[1])))
+    print(json.dumps(read(sys.argv[1], "--clearance" in sys.argv[2:])))

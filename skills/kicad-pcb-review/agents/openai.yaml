@@ -1,4 +1,4 @@
 interface:
   display_name: "KiCad PCB Review"
-  short_description: "Review placement, routed copper and KiCad DRC coverage"
-  default_prompt: "Use $kicad-pcb-review to inspect my saved layout and identify gaps in the DRC report."
+  short_description: "Check pads, courtyards, tracks, pours and return paths"
+  default_prompt: "Use $kicad-pcb-review to inspect my board geometry, copper return paths and DRC coverage."

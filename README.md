@@ -1,12 +1,12 @@
 # KiCad Skills
 
-Three independent Codex skills for KiCad 10. Trace schematic changes to physical pins, review board geometry and reconcile fitted components with placements. The scripts run locally and print JSON. The guides are written in Chinese. Ask the agent to report in your preferred language.
+Three independent Codex skills for KiCad 10. Check hierarchical wiring and rendered PDFs, trace changes to physical pins, inspect board geometry and reconcile fitted components with placements. The scripts run locally and print JSON. The guides are written in Chinese. Ask the agent to report in your preferred language.
 
 三个可单独安装的 KiCad 技能，分别处理原理图、PCB 和装配核对。每个技能都包含使用说明和只读脚本。下面的示例可以直接改成自己的评审请求。
 
 | Skill | 适合解决的问题 | 可直接使用的请求 |
 | --- | --- | --- |
-| [kicad-schematic-design](skills/kicad-schematic-design/SKILL.md) | 绘制、重构、接口改线与网表比较 | `用 $kicad-schematic-design 复核这次拆页。把真正换脚、单纯改名和装配变化分开列出。` |
+| [kicad-schematic-design](skills/kicad-schematic-design/SKILL.md) | 系统连接框架、走线、工程注释、修订记录、网表和 PDF | `用 $kicad-schematic-design 复核拆页后的首页互联、功能页注释和修订末页，区分换脚与改名。` |
 | [kicad-pcb-review](skills/kicad-pcb-review/SKILL.md) | 布局、布线、铺铜、回流、DRC 和图板差异 | `用 $kicad-pcb-review 只读检查这块板。按层列出交叉和重叠走线，说明回流还需要查哪些位置。` |
 | [kicad-assembly-check](skills/kicad-assembly-check/SKILL.md) | 装配变体、DNP、BOM 和贴装坐标 | `用 $kicad-assembly-check 分别核对两种装配，找出漏装、多装及封装不一致的位号。` |
 
@@ -31,15 +31,29 @@ python skills/kicad-pcb-review/scripts/inspect_tracks.py board.kicad_pcb
 python skills/kicad-assembly-check/scripts/check_assembly.py fitted.csv placement.csv
 ```
 
+## Geometry and drawing checks · 几何与图面检查
+
+Install the optional dependencies in a Python 3.10+ virtual environment. The board checker uses a separate KiCad 10 Python with `pcbnew` to read the board. Replace the interpreter path, sheet name and title with the actual ones.
+
+```sh
+python -m pip install -r skills/kicad-schematic-design/requirements.txt -r skills/kicad-pcb-review/requirements.txt
+python skills/kicad-schematic-design/scripts/check_sheets.py board.kicad_sch --revision-sheet "Revision History"
+python skills/kicad-schematic-design/scripts/check_pdf.py board.pdf --overview --last-title "Revision History"
+python skills/kicad-pcb-review/scripts/check_geometry.py board.kicad_pcb --kicad-python "/path/to/kicad/python"
+```
+
+- [原理图绘制与复核](skills/kicad-schematic-design/references/drawing.md) 说明如何组织首页系统连接、功能页注释和走线、末页修订记录，以及如何复核 PDF 压字和导航。脚本仅追踪一级子页的直接导线，标签和总线需结合网表核实。
+- [PCB 几何与回流](skills/kicad-pcb-review/references/board.md) 说明庭院、焊盘、双端器件间隙、圆弧、合并铜边和可选回流检查。脚本读取现有填充，不重铺或改写板文件。
+
 | Exit | Meaning | 如何处理 |
 | --- | --- | --- |
 | 0 | No finding within the stated scope | 结合覆盖范围判断，继续检查手册、图面或实际装配 |
 | 1 | Differences or candidates to review | 核实是预期变化、工艺例外还是真实缺陷 |
 | 2 | Invalid input or incomplete coverage | 查看诊断和已产生的结果，补查缺失部分 |
 
-These codes apply to the four Python scripts. Check the native KiCad commands separately. A clean comparison cannot establish electrical performance or manufacturing readiness.
+These codes apply to the Python checks. Check the native KiCad commands separately. A clean comparison cannot establish electrical performance or manufacturing readiness.
 
-例如，一块板有圆弧时，直线检查器仍会报告直线上的候选，同时返回 2 提示补查。两份装配表若都漏掉同一位号，需要从未过滤的设计清单发现。详细输入格式和限制见各技能的 `SKILL.md`。
+例如，一块板有圆弧时，直线检查器返回 2，可用全板几何工具复查圆弧。两份装配表若都漏掉同一位号，需要从未过滤的设计清单发现。详细输入格式和限制见各技能的 `SKILL.md`。
 
 ## Tests · 测试
 
@@ -47,6 +61,15 @@ These codes apply to the four Python scripts. Check the native KiCad commands se
 python -B -m unittest discover -s tests -v
 ```
 
-The tests use synthetic data and require only the Python standard library. They cover pin swaps, renames, variant overrides, crossing tracks, malformed input and assembly discrepancies. They do not load a board through `pcbnew`.
+The base suite uses the Python standard library. For the advanced suite, install both sets of optional dependencies above and ReportLab. No KiCad installation is needed for the synthetic tests.
+
+```sh
+python -m pip install "reportlab>=4"
+python -B -m unittest discover -s tests/advanced -v
+```
 
 测试只用合成数据。真实工程、导出文件和运行结果请保存在各自的项目目录。脚本输出可能含有网名、位号和元件信息，分享前请核对内容。
+
+## License · 许可证
+
+[MIT License](LICENSE) © 2026 GeneKong. External dependencies retain their respective licenses.

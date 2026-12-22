@@ -3,7 +3,8 @@ name: kicad-schematic-design
 description: >-
   Create, reorganize or review KiCad schematics. Use for hierarchical sheets,
   symbol and footprint mapping, schematic migration, pin-level netlist diffs
-  and drawing checks. 用于 KiCad 原理图绘制、分层重构、跨页连接和改版核对。
+  system overview wiring, revision history and PDF checks. 用于 KiCad 原理图绘制、
+  系统连接框架、工程注释、走线、修订记录、图面与电气复核。
 ---
 
 # KiCad 原理图设计与改版核对
@@ -14,7 +15,31 @@ description: >-
 
 - 从项目入口追踪子图实例。目录内可能有备份、复用页和同名版本，不能按文件名顺序拼出层次。
 - 改图前从已保存的根图导出 XML，保存现有 ERC，以及允许改变的位号、引脚、用料和装配状态。若仅有旧 PDF 或旧 BOM，先注明无法证明全图电气等价。
-- 新图、重绘及图纸交付按[绘制与复核](references/drawing.md)操作。只问某条信号时沿该路径核对即可。
+- 新图、重绘及图纸交付先读[绘制与复核](references/drawing.md)。只问某条信号时沿该路径核对即可。
+
+## 绘制原则
+
+按项目规范和用户指定范围执行。无另行约定时，多页改版采用以下顺序。
+
+1. **首页为系统连接框架**。用原生子页实例和真实导线表示互联，给出电源树、控制与数据方向、装配与修订入口。逐实例验证端口、标签、下钻和返回。隔离域及文档页保留真实边界。
+2. **功能页围绕回路展开**。选用可追溯的标准库符号。相邻器件直接连线，横向主干、纵向支路、正交布线、错开 T 接。画全反馈、去耦、保护与采样支路。
+3. **注释贴近电路**。按适用性给出参数计算、逻辑与故障行为、PCB 约束、装配与 DNP 条件。写明单位、假设和验证状态，保留可检索的网名、位号、料号与引脚。
+4. **末页为独立修订记录**。保留冻结记录，同一在研版本的多轮草稿合并一行。首页放摘要并链接到末页。单页设计、只读审查或历史归档不强行加页。
+
+## 检查首页、走线与最终 PDF
+
+在本技能目录安装可选依赖，按实际工程替换页名、标题、纸张和网格。下例为横向 A3 的多页稿。未采用这些约定时省略对应参数。
+
+```sh
+python -m pip install -r requirements.txt
+python scripts/check_sheets.py board.kicad_sch --grid-mm 1.27 --revision-sheet "修订记录"
+kicad-cli sch export pdf -o review.pdf board.kicad_sch
+python scripts/check_pdf.py review.pdf --overview --size-mm 420 297 --last-title "修订记录"
+```
+
+- [check_sheets.py](scripts/check_sheets.py) 读取根页和一级子页。逐实例核对层次端口，列出首页实线直连组、未直连模块、斜线、重线、四向节点及可选栅格偏差。指定修订子页实例名后检查唯一性、数字页序和电气内容。总线、同名标签、隐式电源和隔离关联需对照网表另查。多层嵌套、根目录外的子图与页序歧义列为覆盖缺口。
+- [check_pdf.py](scripts/check_pdf.py) 筛查可检索文字重叠、彩色直线压字、尺寸和内部跳转。可选检查首页与每页直接双向可达及末页标题。标题命中仍需核对修订表内容。筛选范围、颜色和误报处理见[图面检查细则](references/drawing.md)。
+- 检查脚本输出 JSON。0 表示所查范围无候选，1 表示需复核，2 表示输入或覆盖有缺口。仅输出了部分结果时，不能据此确认整图通过。
 
 ## 对比电气连接
 

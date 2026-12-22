@@ -2,8 +2,8 @@
 name: kicad-pcb-review
 description: >-
   Review KiCad PCB placement, routing, copper pours, return paths, assembly
-  clearance, DRC reports and schematic parity. 用于 KiCad 布局布线复核、
-  铺铜与回流分析、手焊净空和图板一致性检查。
+  clearance, DRC reports and schematic parity. 用于 KiCad 布局布线、直线和圆弧交叉、
+  焊盘与庭院、实铜边缘、回流、手焊净空和图板一致性检查。
 ---
 
 # KiCad PCB 复核
@@ -25,7 +25,20 @@ python scripts/summarize_drc.py drc.json
 
 ## 再看实体几何
 
-按[布局与铜层复核](references/board.md)逐面逐层核对。已有走线时，用能导入 `pcbnew` 的 KiCad 10 Python 运行[直线检查](scripts/inspect_tracks.py)。
+按[布局与铜层复核](references/board.md)逐面逐层核对。对每个实际交付的板文件，优先运行[全板几何检查](scripts/check_geometry.py)。在本技能目录的常规 Python 环境中安装依赖，另用 `--kicad-python` 指定能导入 `pcbnew` 的 KiCad 10 Python 解释器。如果同一解释器能导入全部依赖，可以省略该选项。
+
+```sh
+python -m pip install -r requirements.txt
+python scripts/check_geometry.py board.kicad_pcb --kicad-python "/path/to/kicad/python"
+```
+
+核对输入摘要和各层覆盖数，先看 `incomplete`，再按 `by_kind` 查看 `review` 和 `info`。报告坐标以毫米计，沿用板内原点，向右和向下为正。返回 2 表示覆盖不全或执行失败，1 表示有复核候选，0 仍需阅读信息项。所有阈值都是筛选条件，按实际工艺设置。修改后在最终保存件上重跑并对照原坐标。只读检查不会重铺或保存板。
+
+可选用 `--neck-mm` 筛选铜颈及悬伸铜。检查到内层参考面的直接回流时，同时指定 `--return-net`、`--reference` 和 `--limit-mm`。详见[覆盖与边界](references/board.md)。
+
+## 只检查直线
+
+只需直线复核或缺少数值库时，可用带 `pcbnew` 的 Python 直接运行[直线检查](scripts/inspect_tracks.py)。
 
 ```sh
 python scripts/inspect_tracks.py board.kicad_pcb

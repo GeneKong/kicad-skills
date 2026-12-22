@@ -1,4 +1,4 @@
 interface:
   display_name: "KiCad Schematic Design"
-  short_description: "Draft sheets and compare connectivity at physical pins"
-  default_prompt: "Use $kicad-schematic-design to check whether my redrawn sheets preserve connectivity."
+  short_description: "Check overview wiring, notes, revision history and PDFs"
+  default_prompt: "Use $kicad-schematic-design to check the overview wiring, physical pins, PDF and final revision page."

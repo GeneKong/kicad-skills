@@ -1,0 +1,4 @@
+interface:
+  display_name: "KiCad Assembly Check"
+  short_description: "Reconcile fitted parts and placement by designator"
+  default_prompt: "Use $kicad-assembly-check to compare the BOM and placement list for each selected variant."

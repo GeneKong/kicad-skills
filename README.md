@@ -1,0 +1,52 @@
+# KiCad Skills
+
+Three independent Codex skills for KiCad 10. Trace schematic changes to physical pins, review board geometry and reconcile fitted components with placements. The scripts run locally and print JSON. The guides are written in Chinese. Ask the agent to report in your preferred language.
+
+三个可单独安装的 KiCad 技能，分别处理原理图、PCB 和装配核对。每个技能都包含使用说明和只读脚本。下面的示例可以直接改成自己的评审请求。
+
+| Skill | 适合解决的问题 | 可直接使用的请求 |
+| --- | --- | --- |
+| [kicad-schematic-design](skills/kicad-schematic-design/SKILL.md) | 绘制、重构、接口改线与网表比较 | `用 $kicad-schematic-design 复核这次拆页。把真正换脚、单纯改名和装配变化分开列出。` |
+| [kicad-pcb-review](skills/kicad-pcb-review/SKILL.md) | 布局、布线、铺铜、回流、DRC 和图板差异 | `用 $kicad-pcb-review 只读检查这块板。按层列出交叉和重叠走线，说明回流还需要查哪些位置。` |
+| [kicad-assembly-check](skills/kicad-assembly-check/SKILL.md) | 装配变体、DNP、BOM 和贴装坐标 | `用 $kicad-assembly-check 分别核对两种装配，找出漏装、多装及封装不一致的位号。` |
+
+## Installation · 安装
+
+Clone the repository. Copy any complete folder from `skills/` into `$CODEX_HOME/skills/`, or `~/.codex/skills/` when `CODEX_HOME` is unset. Keep the directory name and avoid overwriting an existing skill. Start a new Codex session and invoke it by name.
+
+```sh
+git clone https://github.com/GeneKong/kicad-skills.git
+```
+
+从克隆目录的 `skills/` 下选择需要的技能，连同脚本、参考资料和 `agents/` 一起复制。以默认目录为例，安装后应能找到 `~/.codex/skills/kicad-pcb-review/SKILL.md`。在新会话中输入技能名和任务即可。
+
+## Local checks · 本地检查
+
+Use Python 3.10+ for the XML, JSON and CSV checks. The track scanner needs a KiCad 10 Python environment with `pcbnew`. The export commands in the skill guides use `kicad-cli`. Run these examples from the repository root with your own local input paths.
+
+```sh
+python skills/kicad-schematic-design/scripts/compare_netlists.py before.xml after.xml
+python skills/kicad-pcb-review/scripts/summarize_drc.py drc.json
+python skills/kicad-pcb-review/scripts/inspect_tracks.py board.kicad_pcb
+python skills/kicad-assembly-check/scripts/check_assembly.py fitted.csv placement.csv
+```
+
+| Exit | Meaning | 如何处理 |
+| --- | --- | --- |
+| 0 | No finding within the stated scope | 结合覆盖范围判断，继续检查手册、图面或实际装配 |
+| 1 | Differences or candidates to review | 核实是预期变化、工艺例外还是真实缺陷 |
+| 2 | Invalid input or incomplete coverage | 查看诊断和已产生的结果，补查缺失部分 |
+
+These codes apply to the four Python scripts. Check the native KiCad commands separately. A clean comparison cannot establish electrical performance or manufacturing readiness.
+
+例如，一块板有圆弧时，直线检查器仍会报告直线上的候选，同时返回 2 提示补查。两份装配表若都漏掉同一位号，需要从未过滤的设计清单发现。详细输入格式和限制见各技能的 `SKILL.md`。
+
+## Tests · 测试
+
+```sh
+python -B -m unittest discover -s tests -v
+```
+
+The tests use synthetic data and require only the Python standard library. They cover pin swaps, renames, variant overrides, crossing tracks, malformed input and assembly discrepancies. They do not load a board through `pcbnew`.
+
+测试只用合成数据。真实工程、导出文件和运行结果请保存在各自的项目目录。脚本输出可能含有网名、位号和元件信息，分享前请核对内容。

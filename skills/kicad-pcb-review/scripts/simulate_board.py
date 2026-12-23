@@ -26,8 +26,11 @@ def copper_model(layers, cfg, pitch, meta):
 
 def run(layers, meta, out, stage):
     if meta.get("plane"):
-        for h in meta["plane"]["mesh"]:
-            z = copper_model(layers, meta["plane"], h, meta)
+        plane = dict(meta["plane"])
+        # 改板时端口孔可移动。按同一组电气端点逐版指定实际孔坐标。
+        plane.update(plane.get("coordinates", {}).get(stage, {}))
+        for h in plane["mesh"]:
+            z = copper_model(layers, plane, h, meta)
             np.savetxt(out/f"{stage}-{h}.csv", z, delimiter=",", fmt="%.9f")
             print(meta["plane"]["net"], stage, h, z.diagonal(), flush=True)
     # 逐段列出，短线不外推长直自感公式。阻值含平行和支线时不可直接相加。

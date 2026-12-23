@@ -6,6 +6,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/kicad-pcb-review/scripts"))
 from check_clearance import analyze
 from check_guards import inspect
+from audit_spacing import audit
 
 
 def copper(uid, x, y, width, height, **fields):
@@ -18,6 +19,25 @@ def scan(*items):
 
 
 class Clearances(unittest.TestCase):
+    def test_spacing_target_and_approved_minimum(self):
+        p = copper("p", 0, 0, 1, 1, mask_margin=0)
+        b = copper("b", 1.15, 0, 1, 1, net="B")
+        data = dict(items=[p, b], layers=["F.Cu", "B.Cu"])
+        self.assertFalse(audit(data)["findings"])
+        data["items"][1] = copper("b", 1.14999, 0, 1, 1, net="B")
+        self.assertEqual(audit(data)["counts"], {"copper": 1, "mask_other_copper": 1})
+        self.assertFalse(audit(data, .1)["findings"])
+        data["items"][1] = dict(b, layer="B.Cu")
+        self.assertFalse(audit(data)["findings"])
+
+    def test_same_net_via_and_insufficient_coverage(self):
+        p = copper("p", 0, 0, 1, 1, mask_margin=0)
+        v = dict(kind="via", uid="v", net="A", layer="F.Cu", at=(1.32,.5), width=.4)
+        r = audit(dict(items=[p, v], layers=["F.Cu"], incomplete=[["mask graphic"]]))
+        self.assertEqual(r["counts"]["same_pad_via"], 1)
+        self.assertNotIn("copper", r["counts"])
+        self.assertTrue(r["incomplete"])
+
     def test_guard_via_limits_and_missing_reference(self):
         guard = copper("z", 0, 0, 1, 1, kind="zone", name="edge", filled=True)
         plane = dict(guard, layer="In1.Cu", uid="g")

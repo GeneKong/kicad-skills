@@ -29,6 +29,8 @@ python scripts/summarize_drc.py drc.json
 
 改板评审同时执行[PCB 五项分析](references/simulation.md)，逐项核对 SPICE 瞬态、热、寄生 R/L、EMC 风险与电源完整性。适用项实跑，缺失输入、装配条件与实测边界逐项标明。可用 [simulate_board.py](scripts/simulate_board.py) 做两版实铜的热与电阻比较。
 
+普通异网铜间距默认至少 **0.15 mm**。布线始终先尝试更宽，优先 0.20 mm 或更大并保留原有较严要求。用 [audit_spacing.py](scripts/audit_spacing.py) 独立列出全部小于 0.15 mm 的位置。可改的先改，受限点逐项说明，限定例外对象并反向复验，详见[分区及例外流程](references/routing.md)。
+
 同时对原板和最终保存板运行 [check_clearance.py](scripts/check_clearance.py)，复核构件对、合并铜缝、阻焊桥和开窗到孔环及异网铜的间隙。单独检查工程规则、孔距、板边和实际制造输出。
 
 按[布局与铜层复核](references/board.md)逐面逐层核对。对每个实际交付的板文件，优先运行[全板几何检查](scripts/check_geometry.py)。在本技能目录的常规 Python 环境中安装依赖，另用 `--kicad-python` 指定能导入 `pcbnew` 的 KiCad 10 Python 解释器。如果同一解释器能导入全部依赖，可以省略该选项。
@@ -57,3 +59,5 @@ python scripts/inspect_tracks.py board.kicad_pcb
 ## 报告
 
 每项写明板型、层、坐标、位号或完整网络名、触发条件、实际影响和复核方法。先列短接、断路、错脚和关键回流问题，再区分工艺疑点与可维护性建议。给出改前、改后、仍未检查的项目。板级规则、制造输出检查和实物验证各自给出结论。
+
+涉及敏感区包地、泪滴、补铜或回流调整时，按[小铜皮与杂散电容](references/simulation.md)做逐片对照、频响及副作用复核。

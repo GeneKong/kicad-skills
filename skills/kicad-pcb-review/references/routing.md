@@ -1,10 +1,25 @@
+## 默认异网间距与逐点复核
+
+普通 PCB 的**异网铜默认最小间距为 0.15 mm**。每次布线先尝试更宽，通常优先 0.20 mm 及以上。在长并行段、敏感模拟、时钟、噪声源等区域结合耦合和回流继续拉开。不得降低原有更严的项目、厂家、阻抗、安规和隔离要求。保持差分对、共面参考和已核准的特殊结构。敏感模拟区包地优先按实铜和缝合孔环均 ≥0.30 mm 复量。
+
+1. 区分板级绝对下限、普通走线默认值、特定网络规则和局部例外。确认自定义规则优先级。无例外时普通最小值不得低于 0.15 mm。已有高密度例外必须受板级工艺底线约束，不得全板回退到更小值。线宽与间距独立，通道受限先调走线、过孔、扇出和铜区，避免挤占载流及参考面。改变线宽或孔环时同步核查孔径、环宽、压降和信号完整性。
+2. **所有低于 0.15 mm 的位置必须逐项列出**。在改前和最终保存板运行 [audit_spacing.py](../scripts/audit_spacing.py)。输出不依赖原生规则豁免，包含异网铜、同网焊盘至孔环、同网构件与合并铜缝、阻焊桥、邻近开窗。另查孔到铜、孔距、板边和实际 CAM。保留板图哈希、铜层、最近点、对象 UUID、网络、原始间距、受限原因、处理和复验结论。构件与合并铜可能重复，贯通孔跨层记录按对象对归并。极小的离散边反向、圆角离散及临界值要复量，禁止直接过滤原始记录。
+3. 仅给已确认无法按默认值布设的位置设置局部例外。按两端对象、位置、网络、尺寸和层约束，列出允许下限。禁止用整网、整层、整器件、关闭 DRC 或自动批量豁免代替逐点处理。仅在副本将例外下限还原成默认值，检查每条规则实际命中与预期成对一致。新例外、消失的对象和缩小的间隙均需重审。
+4. 检查重铺后窄颈、断网、地孔、等长、阻抗、关键电源余量及实际参考面。验证最终板的 ERC、全部严重度 DRC、未连接和图板一致性。工程规则通过和独立筛查低于目标的数量分别报告。
+
+```sh
+python scripts/audit_spacing.py board.kicad_pcb --kicad-python "/path/to/kicad/python" --target-mm 0.15 > spacing.json
+```
+
+返回 1 表示存在待审点，2 表示执行失败或覆盖不足。项目要求高于 0.15 mm 时应提高目标。阻焊、同网缝和铜间距分别判断，0.15 mm 是统一披露门槛。已批准的局部例外依然出现在清单中。
+
 ## 走线专项复核
 
 布局、布线和改版检查中，将原板与最终保存板按同一组参数比较。先核对材料、铜厚、介质厚度、阻抗要求、器件指南和实际板厂工艺。项目的数值和例外只在本项目内使用。下列命令在技能根目录运行，需 Shapely 2.1 以上及 KiCad 10 Python。示例按四层板筛查，网络匹配完整层次名，按板修改阈值、信号和参考层。
 
 ```sh
-python scripts/check_routing.py board.kicad_pcb --kicad-python "/path/to/kicad/python" --gap-mm 0.10 --parallel-mm 0.50 --signals "SPI|SERIAL|RX|TX" --reference F.Cu=In1.Cu --reference B.Cu=In2.Cu
-python scripts/check_clearance.py board.kicad_pcb --kicad-python "/path/to/kicad/python" --gap-mm 0.10 --mask-mm 0.10
+python scripts/check_routing.py board.kicad_pcb --kicad-python "/path/to/kicad/python" --gap-mm 0.15 --parallel-mm 0.50 --signals "SPI|SERIAL|RX|TX" --reference F.Cu=In1.Cu --reference B.Cu=In2.Cu
+python scripts/check_clearance.py board.kicad_pcb --kicad-python "/path/to/kicad/python" --gap-mm 0.15 --mask-mm 0.15
 ```
 
 1. **同网窄缝与并行段**。同层直线和圆弧逐对计算有限中心线距离减去两侧半线宽，含蛇形颈口、斜段端头和半孔锚固支路。测量线被同网铜完全覆盖时排除。按坐标归并重复候选，在合并铜和阻焊开窗复量。普通异网 clearance 不能证明同网缝隙可制造。平行段分同网、异网，看净距、重叠长度、间距相对线宽和实际参考面距离的比例。小于目标需判读蚀刻、串扰和回折自耦。硬下限取板厂与项目要求，不能套用示例值。

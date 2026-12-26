@@ -58,6 +58,22 @@ class Sheets(unittest.TestCase):
         result = self.check(wire(0, 0, 2, 0) + wire(3, 0, 1, 0) + wire(0.5, 1, 1, 0))
         self.assertTrue({"off_grid", "diagonal", "wire_overlap"} <= {x["kind"] for x in result["findings"]})
 
+    def test_bus_endpoints_and_crossing(self):
+        def bus(x, y, u, v):
+            return wire(x, y, u, v).replace("(wire ", "(bus ")
+
+        # 两层在端点相遇也不应合并，斜向入口允许落到主干中段。
+        mixed = wire(0, 1, 1, 1) + bus(1, 1, 1, 2)
+        self.assertFalse(self.check(mixed)["bus_groups"])
+        self.assertFalse(self.check(mixed)["direct_groups"])
+        trunk = bus(0, 1, 3, 1) + bus(3, 1, 3, 2) + bus(3, 2, 1, 2)
+        for entry in ("(at 1 0) (size 1 1)", "(at 2 1) (size -1 -1)"):
+            result = self.check(trunk + wire(0, 0, 1, 0) + f"(bus_entry {entry})")
+            self.assertEqual(result["bus_groups"], [[["A", "OUT"], ["B", "IN"]]])
+            self.assertEqual(result["findings"], [])
+        broken = self.check(trunk + "(bus_entry (at 1 0) (size 1 1))" + bus(0, 1, 1, 1))
+        self.assertEqual({x["kind"] for x in broken["findings"]}, {"bus_entry_mismatch", "bus_overlap"})
+
     def test_page_order_unknown(self):
         self.assertEqual(self.check(last="end")["incomplete"][0]["kind"], "ambiguous_page_order")
 

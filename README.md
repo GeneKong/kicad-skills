@@ -43,7 +43,7 @@ python skills/kicad-schematic-design/scripts/check_pdf.py board.pdf --overview -
 python skills/kicad-pcb-review/scripts/check_geometry.py board.kicad_pcb --kicad-python "/path/to/kicad/python"
 ```
 
-- [原理图绘制与复核](skills/kicad-schematic-design/references/drawing.md) 说明如何组织首页系统连接、功能页注释和走线、末页修订记录，以及如何复核 PDF 压字和导航。脚本仅追踪一级子页的直接导线，标签和总线需结合网表核实。
+- [原理图绘制与复核](skills/kicad-schematic-design/references/drawing.md) 说明如何组织首页系统连接、功能页注释和走线、末页修订记录，以及如何复核 PDF 压字和导航。同一接口的并行数据优先采用原生总线。脚本分开追踪首页的标量导线和总线，实际成员与跨页网名另用导出网表核实。
 - [PCB 几何与回流](skills/kicad-pcb-review/references/board.md) 说明庭院、焊盘、双端器件间隙、圆弧、合并铜边和可选回流检查。脚本读取现有填充，不重铺或改写板文件。
 
 | Exit | Meaning | 如何处理 |

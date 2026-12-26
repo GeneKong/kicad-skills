@@ -28,17 +28,17 @@ def load(path):
     return doc
 
 
-def wires(doc, sheet, grid, findings):
+def wires(doc, sheet, grid, findings, kind="wire"):
     """只在导线端点或显式节点分割。十字相交的投影不能自动短接。"""
     graph = defaultdict(set)
     junctions = {point(one(j, "at")) for j in children(doc, "junction")}
     axes = defaultdict(list)
-    for wire in children(doc, "wire"):
+    for wire in children(doc, kind):
         pts = [point(x) for x in children(one(wire, "pts"), "xy")]
         if len(pts) != 2:
             raise ValueError("Expected a two-point wire")
         a, b = sorted(pts)
-        record = {"sheet": sheet, "segment_mm": [a, b]}
+        record = {"sheet": sheet, "segment_mm": [a, b], "layer": kind}
         if grid and any(abs(x - round(x / grid) * grid) > 1e-5 for x in a + b):
             findings.append(dict(record, kind="off_grid"))
         if a == b:
@@ -59,12 +59,56 @@ def wires(doc, sheet, grid, findings):
         last = None
         for a, b in sorted(intervals):
             if last is not None and a < last:
-                findings.append(dict(kind="wire_overlap", sheet=sheet, segment_mm=[a, min(last, b)]))
+                findings.append(dict(kind=f"{kind}_overlap", sheet=sheet, segment_mm=[a, min(last, b)]))
             last = max(last, b) if last else b
     for node, neighbors in graph.items():
         if len(neighbors) >= 4:
-            findings.append(dict(kind="multiway", sheet=sheet, at_mm=node))
+            findings.append(dict(kind="multiway", layer=kind, sheet=sheet, at_mm=node))
     return graph
+
+
+def connected(graph, ports):
+    """按实线分量归并首页端口，标量线与总线分别计算。"""
+    groups, visited = [], set()
+    for start in ports:
+        if start in visited:
+            continue
+        pending, group = [start], []
+        while pending:
+            pt = pending.pop()
+            if pt in visited:
+                continue
+            visited.add(pt)
+            group.extend(ports.get(pt, []))
+            pending.extend(graph.get(pt, set()) - visited)
+        if len({sheet for sheet, pin in group}) > 1:
+            groups.append(sorted(group))
+    return groups
+
+
+def on_segment(pt, graph):
+    """入口允许落在直线中间，无需把每一段总线切开。"""
+    if pt in graph:
+        return True
+    x, y = pt
+    return any((a == x == c and b < y < d) or (b == y == d and a < x < c)
+               for (a, b), neighbors in graph.items() for c, d in neighbors)
+
+
+def wiring(doc, sheet, grid, findings):
+    lines = wires(doc, sheet, grid, findings)
+    buses = wires(doc, sheet, grid, findings, "bus")
+    for entry in children(doc, "bus_entry"):
+        x, y = point(one(entry, "at"))
+        dx, dy = point(one(entry, "size"))
+        a, b = (x, y), (round(x + dx, 6), round(y + dy, 6))
+        record = dict(sheet=sheet, segment_mm=[a, b], layer="bus_entry")
+        if grid and any(abs(v - round(v / grid) * grid) > 1e-5 for v in a + b):
+            findings.append(dict(record, kind="off_grid"))
+        if a == b or not any(on_segment(u, lines) and on_segment(v, buses)
+                             for u, v in ((a, b), (b, a))):
+            findings.append(dict(record, kind="bus_entry_mismatch"))
+    return lines, buses
 
 
 def page_numbers(sheet, root_id):
@@ -86,7 +130,7 @@ def inspect(root, revision, grid):
     root_pages = [str(one(path, "page")[1]) for path in children(one(doc, "sheet_instances"), "path")
                   if path[1] == "/" and one(path, "page")]
     findings, gaps, sheets = [], [], []
-    graph = wires(doc, "/", grid, findings)
+    graph, buses = wiring(doc, "/", grid, findings)
     ports = defaultdict(list)
     saved = {}
     for sheet in children(doc, "sheet"):
@@ -99,7 +143,7 @@ def inspect(root, revision, grid):
         if source not in saved:
             saved[source] = load(source)
         child = saved[source]
-        wires(child, name, grid, findings)
+        wiring(child, name, grid, findings)
         if children(child, "sheet"):
             gaps.append({"sheet": name, "kind": "nested_hierarchy"})
         pins = children(sheet, "pin")
@@ -122,22 +166,9 @@ def inspect(root, revision, grid):
             if pins or actual or any(children(child, t) for t in electrical):
                 findings.append(dict(kind="electrical_revision_page", sheet=name))
 
-    # 从首页某端口出发，收集同一实线分量上的各实例端口。标签和总线单列复核。
-    groups, visited = [], set()
-    for start in ports:
-        if start in visited:
-            continue
-        pending, group = [start], []
-        while pending:
-            pt = pending.pop()
-            if pt in visited:
-                continue
-            visited.add(pt)
-            group.extend(ports.get(pt, []))
-            pending.extend(graph.get(pt, set()) - visited)
-        if len({sheet for sheet, pin in group}) > 1:
-            groups.append(sorted(group))
-    linked = {sheet for group in groups for sheet, pin in group}
+    groups = connected(graph, ports)
+    bus_groups = connected(buses, ports)
+    linked = {sheet for group in groups + bus_groups for sheet, pin in group}
     for entry in sheets:
         name = entry["sheet"]
         if name != revision and name not in linked:
@@ -154,7 +185,8 @@ def inspect(root, revision, grid):
                 gaps.append(dict(kind="duplicate_page_numbers"))
             elif int(matches[0]["pages"][0]) != max(pages):
                 findings.append(dict(kind="revision_not_last"))
-    return dict(root_notes=notes(doc), sheets=sheets, direct_groups=groups, findings=findings, incomplete=gaps)
+    return dict(root_notes=notes(doc), sheets=sheets, direct_groups=groups, bus_groups=bus_groups,
+                findings=findings, incomplete=gaps)
 
 
 def main():
